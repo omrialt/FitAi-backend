@@ -81,6 +81,25 @@ export class ResolveExerciseNamesDto {
   names!: string[];
 }
 
+/**
+ * A workout's exercise names and the equipment at hand. A body, not a query:
+ * forty names in a query string is a URL long enough for a proxy to refuse.
+ */
+export class AdaptExercisesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  names!: string[];
+
+  /** Empty is allowed and means "bodyweight only" is not assumed: nothing fits. */
+  @IsArray()
+  @ArrayMaxSize(EQUIPMENT.length)
+  @IsIn(EQUIPMENT, { each: true })
+  equipment!: (typeof EQUIPMENT)[number][];
+}
+
 export class ExerciseAlternativesDto {
   @IsOptional()
   @Type(() => Number)

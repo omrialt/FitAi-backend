@@ -1,8 +1,12 @@
 import {
+  Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   NotFoundException,
   Param,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -12,6 +16,7 @@ import { ExerciseService } from './exercise.service';
 // Value imports: a type-only import erases the class and the global
 // ValidationPipe then never sees a DTO to validate.
 import {
+  AdaptExercisesDto,
   ExerciseAlternativesDto,
   ResolveExerciseNamesDto,
   SearchExercisesDto,
@@ -78,6 +83,18 @@ export class ExerciseController {
   @Roles('user', 'trainer', 'admin')
   resolve(@Query() query: ResolveExerciseNamesDto) {
     return this.exerciseService.resolveNames(query.names);
+  }
+
+  /**
+   * A workout rewritten for the equipment at hand: one decision per name,
+   * `keep`, `swap`, `none` or `unknown`. Reads only; 200 rather than 201
+   * because nothing is created.
+   */
+  @Post('adapt')
+  @HttpCode(HttpStatus.OK)
+  @Roles('user', 'trainer', 'admin')
+  adapt(@Body() body: AdaptExercisesDto) {
+    return this.exerciseService.adaptToEquipment(body.names, body.equipment);
   }
 
   @Get(':slug')

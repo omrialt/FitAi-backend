@@ -254,6 +254,90 @@ describe('ExerciseService', () => {
       });
     });
   });
+  describe('adaptToEquipment', () => {
+    const row = (
+      slug: string,
+      equipment: string,
+      primaryMuscle = 'chest',
+      isCompound = true,
+      secondaryMuscles: string[] = [],
+    ) => ({
+      slug,
+      nameEn: slug,
+      nameHe: slug,
+      equipment,
+      primaryMuscle,
+      isCompound,
+      secondaryMuscles,
+      aliases: [],
+    });
+
+    const bench = row('barbell-bench-press', 'barbell', 'chest', true, ['triceps']);
+    const pushUp = row('push-up', 'bodyweight', 'chest', true, ['triceps']);
+    const dbPress = row('dumbbell-bench-press', 'dumbbell', 'chest', true, ['triceps']);
+    const fly = row('cable-fly', 'cable', 'chest', false);
+    const bandFly = row('band-fly', 'band', 'chest', false);
+
+    it('keeps what the equipment allows, swaps what it does not', async () => {
+      model.find
+        .mockReturnValueOnce(chain([bench, dbPress]))
+        .mockReturnValueOnce(chain([pushUp]));
+
+      const out = await service.adaptToEquipment(
+        ['barbell-bench-press', 'dumbbell-bench-press'],
+        ['dumbbell', 'bodyweight'],
+      );
+
+      expect(out[0]).toMatchObject({ status: 'swap', replacement: { slug: 'push-up' } });
+      expect(out[1]).toMatchObject({ status: 'keep' });
+    });
+
+    it('prefers the same kind of lift', async () => {
+      model.find
+        .mockReturnValueOnce(chain([fly]))
+        .mockReturnValueOnce(chain([pushUp, bandFly]));
+
+      const [out] = await service.adaptToEquipment(['cable-fly'], ['bodyweight', 'band']);
+
+      expect(out.replacement?.slug).toBe('band-fly');
+    });
+
+    it('does not hand one substitute to two exercises while another exists', async () => {
+      const incline = row('incline-barbell-bench-press', 'barbell', 'chest', true, ['triceps']);
+      model.find
+        .mockReturnValueOnce(chain([bench, incline]))
+        .mockReturnValueOnce(chain([pushUp, dbPress]));
+
+      const out = await service.adaptToEquipment(
+        ['barbell-bench-press', 'incline-barbell-bench-press'],
+        ['dumbbell', 'bodyweight'],
+      );
+
+      const picks = out.map((o) => o.replacement?.slug);
+      expect(new Set(picks).size).toBe(2);
+    });
+
+    it('says none when nothing for that muscle fits, unknown when the name is not in the catalogue', async () => {
+      model.find.mockReturnValueOnce(chain([bench])).mockReturnValueOnce(chain([]));
+
+      const out = await service.adaptToEquipment(
+        ['barbell-bench-press', 'My Secret Lift'],
+        ['band'],
+      );
+
+      expect(out[0].status).toBe('none');
+      expect(out[1]).toEqual({ name: 'My Secret Lift', status: 'unknown' });
+    });
+
+    it('skips the candidate query when everything already fits', async () => {
+      model.find.mockReturnValueOnce(chain([pushUp]));
+
+      const out = await service.adaptToEquipment(['push-up'], ['bodyweight']);
+
+      expect(out[0].status).toBe('keep');
+      expect(model.find).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 /**
