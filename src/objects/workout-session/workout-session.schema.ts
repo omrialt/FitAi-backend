@@ -68,6 +68,19 @@ export const performedSetSchema = z.object({
   drops: z.array(performedDropSchema).max(6).optional(),
 });
 
+/**
+ * How the user felt walking in, asked before the first set. Each 1–5.
+ *
+ * `soreness` runs the other way from the other two (5 = very sore), because
+ * that is how people answer it; `readinessScore` turns it around. Optional on
+ * purpose: skipping the question is normal and is not a low score.
+ */
+export const readinessSchema = z.object({
+  sleep: z.number().int().min(1).max(5),
+  soreness: z.number().int().min(1).max(5),
+  energy: z.number().int().min(1).max(5),
+});
+
 export const sessionExerciseSchema = z.object({
   name: z.string({ required_error: 'Exercise name is required' }),
   muscleGroup: z.string().optional(),
@@ -98,6 +111,7 @@ export const workoutSessionSchema = z.object({
   durationMinutes: z.number().int().positive().optional(),
   notes: z.string().optional(),
   exercises: z.array(sessionExerciseSchema).default([]),
+  readiness: readinessSchema.optional(),
   source: sessionSourceSchema.default('app'),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
@@ -108,6 +122,12 @@ export type SessionExercise = z.infer<typeof sessionExerciseSchema>;
 export type PerformedSet = z.infer<typeof performedSetSchema>;
 export type PerformedDrop = z.infer<typeof performedDropSchema>;
 export type SessionSource = z.infer<typeof sessionSourceSchema>;
+export type Readiness = z.infer<typeof readinessSchema>;
+
+/** One number per check-in, 1 (wrecked) to 5 (great). */
+export function readinessScore(readiness: Readiness): number {
+  return (readiness.sleep + readiness.energy + (6 - readiness.soreness)) / 3;
+}
 
 const PerformedDropMongooseSchema = {
   reps: { type: Number, required: true, min: 0 },
@@ -130,6 +150,15 @@ const SessionExerciseMongooseSchema = {
   sets: { type: [PerformedSetMongooseSchema], default: [] },
 };
 
+const ReadinessMongooseSchema = new Schema(
+  {
+    sleep: { type: Number, min: 1, max: 5, required: true },
+    soreness: { type: Number, min: 1, max: 5, required: true },
+    energy: { type: Number, min: 1, max: 5, required: true },
+  },
+  { _id: false },
+);
+
 export const WorkoutSessionSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -143,6 +172,9 @@ export const WorkoutSessionSchema = new Schema(
     durationMinutes: { type: Number, min: 1 },
     notes: { type: String },
     exercises: { type: [SessionExerciseMongooseSchema], default: [] },
+    // A single subdocument rather than three loose paths, so an old session
+    // has no `readiness` at all instead of an empty object.
+    readiness: { type: ReadinessMongooseSchema, required: false },
     source: {
       type: String,
       enum: ['app', 'migration', 'import'],

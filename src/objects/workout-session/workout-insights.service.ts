@@ -113,7 +113,7 @@ export interface CoachSnapshot {
   exercises: ExerciseProgress[];
 }
 
-interface SessionRow {
+export interface SessionRow {
   performedAt: Date;
   dayName?: string;
   planTitle?: string;
@@ -131,7 +131,7 @@ interface SessionRow {
 }
 
 /** One exercise on one day, reduced to what the curves need. */
-interface DayPoint extends ExerciseComparisonPoint {
+export interface DayPoint extends ExerciseComparisonPoint {
   name: string;
   muscleGroup: string | null;
 }
@@ -433,7 +433,7 @@ export class WorkoutInsightsService {
    * day — a morning and an evening — are one point on the curve, which is how
    * the strength curve already counts them.
    */
-  private dayPoints(sessions: SessionRow[]): DayPoint[] {
+  dayPoints(sessions: SessionRow[]): DayPoint[] {
     const byKey = new Map<string, DayPoint>();
 
     for (const session of sessions) {
@@ -473,7 +473,7 @@ export class WorkoutInsightsService {
   }
 
   /** Per-exercise progress over the given points, most-trained first. */
-  private progressFor(points: DayPoint[]): ExerciseProgress[] {
+  progressFor(points: DayPoint[]): ExerciseProgress[] {
     const byName = new Map<string, DayPoint[]>();
     for (const point of points) {
       const key = point.name.toLowerCase();

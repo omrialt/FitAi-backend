@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsDateString,
+  IsIn,
   IsInt,
   IsMongoId,
   IsNumber,
@@ -97,6 +98,24 @@ export class SessionExerciseDto {
   sets!: PerformedSetDto[];
 }
 
+/** The pre-workout check-in. Each answer 1–5; see `readinessSchema`. */
+export class ReadinessDto {
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  sleep!: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  soreness!: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  energy!: number;
+}
+
 export class CreateWorkoutSessionDto {
   /**
    * Idempotency key minted by the client. Present only for sessions that went
@@ -143,6 +162,11 @@ export class CreateWorkoutSessionDto {
   @ValidateNested({ each: true })
   @Type(() => SessionExerciseDto)
   exercises!: SessionExerciseDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ReadinessDto)
+  readiness?: ReadinessDto;
 }
 
 export class WorkoutStatsQueryDto {
@@ -283,4 +307,12 @@ export class OverloadQueryDto {
   @Min(1)
   @Max(30)
   limit?: number;
+}
+
+export class MuscleVolumeQueryDto {
+  /** A week, or the last four averaged to one. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([7, 28])
+  days?: number;
 }

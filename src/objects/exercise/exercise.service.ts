@@ -22,6 +22,45 @@ export interface ExerciseSearchOptions {
   limit?: number;
 }
 
+/** What `adaptToEquipment` decided for one exercise of a workout. */
+export interface AdaptedExercise {
+  /** The name exactly as it was asked about. */
+  name: string;
+  status: 'keep' | 'swap' | 'none' | 'unknown';
+  /** The catalogue row the name resolved to; absent when `unknown`. */
+  exercise?: Exercise;
+  /** Present only when `status` is `swap`. */
+  replacement?: Exercise;
+}
+
+/**
+ * How close a substitute's equipment is to the original's, 0–4. A barbell
+ * bench becomes a dumbbell bench before it becomes a dip: the load, the
+ * movement and the numbers in the log stay comparable. Weighted above shared
+ * secondary muscles (at most a handful) and below the kind of lift (10).
+ */
+const LOADED: Equipment[] = [
+  'barbell',
+  'dumbbell',
+  'kettlebell',
+  'machine',
+  'cable',
+];
+export function equipmentAffinity(from: Equipment, to: Equipment): number {
+  if (from === to) return 4;
+  if (from === 'barbell' && to === 'dumbbell') return 4;
+  if (from === 'dumbbell' && (to === 'barbell' || to === 'kettlebell'))
+    return 4;
+  if (
+    (from === 'machine' || from === 'cable') &&
+    (to === 'machine' || to === 'cable')
+  )
+    return 4;
+  if (LOADED.includes(from) && LOADED.includes(to)) return 3;
+  if (from === 'cable' && to === 'band') return 3;
+  return 0;
+}
+
 /** Enough to fill an autocomplete twice over; nobody scrolls past it. */
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
@@ -137,7 +176,20 @@ export class ExerciseService {
    * the caller never has to tell "not found" from "not asked".
    */
   async resolveNames(names: string[]): Promise<Record<string, string | null>> {
+    const rows = await this.resolveMany(names);
     const result: Record<string, string | null> = {};
+    for (const name of names) result[name] = rows[name]?.slug ?? null;
+    return result;
+  }
+
+  /**
+   * `resolveNames`, returning the whole catalogue row rather than its slug.
+   *
+   * For callers that need the muscles or the equipment of every exercise in a
+   * log or a workout, without a second query per name.
+   */
+  async resolveMany(names: string[]): Promise<Record<string, Exercise | null>> {
+    const result: Record<string, Exercise | null> = {};
     const terms = [...new Set(names.map((n) => n?.trim()).filter(Boolean))];
     for (const name of names) result[name] = null;
     if (terms.length === 0) return result;
@@ -151,20 +203,100 @@ export class ExerciseService {
           { aliases: { $in: patterns } },
         ],
       })
-      .select('slug nameHe nameEn aliases')
-      .lean<Pick<Exercise, 'slug' | 'nameHe' | 'nameEn' | 'aliases'>[]>()
+      .lean<Exercise[]>()
       .exec();
 
-    const bySpelling = new Map<string, string>();
+    const bySpelling = new Map<string, Exercise>();
     for (const row of rows) {
       for (const spelling of [row.nameHe, row.nameEn, ...(row.aliases ?? [])]) {
-        if (spelling) bySpelling.set(spelling.toLowerCase(), row.slug);
+        if (spelling) bySpelling.set(spelling.toLowerCase(), row);
       }
     }
     for (const name of names) {
       result[name] = bySpelling.get(name?.trim().toLowerCase()) ?? null;
     }
     return result;
+  }
+
+  /**
+   * A workout rewritten for the equipment at hand ("I'm at home today").
+   *
+   * Per exercise: kept when its equipment is available; otherwise the best
+   * catalogue exercise for the same primary muscle that only needs what is
+   * available — `none` when there is no such exercise, and `unknown` when the
+   * catalogue does not recognise the name at all. Never fuzzy, for the reason
+   * `resolveByName` gives.
+   *
+   * "Best" prefers the same kind of lift (a compound for a compound), then the
+   * most secondary muscles in common, and avoids handing the same substitute
+   * to two exercises of one workout while another candidate exists.
+   *
+   * One query for the names and one for every candidate, however long the
+   * workout: this runs as the session screen opens.
+   */
+  async adaptToEquipment(
+    names: string[],
+    available: Equipment[],
+  ): Promise<AdaptedExercise[]> {
+    const allowed = new Set<Equipment>(available);
+    const resolved = await this.resolveMany(names);
+
+    const needed = new Set<MuscleGroup>();
+    for (const name of names) {
+      const row = resolved[name];
+      if (row && !allowed.has(row.equipment)) needed.add(row.primaryMuscle);
+    }
+
+    const candidates =
+      needed.size === 0
+        ? []
+        : await this.exerciseModel
+            .find({
+              primaryMuscle: { $in: [...needed] },
+              equipment: { $in: [...allowed] },
+            })
+            .lean<Exercise[]>()
+            .exec();
+
+    const used = new Set<string>(
+      names
+        .map((name) => resolved[name])
+        .filter((row): row is Exercise => !!row && allowed.has(row.equipment))
+        .map((row) => row.slug),
+    );
+
+    return names.map((name): AdaptedExercise => {
+      const row = resolved[name];
+      if (!row) return { name, status: 'unknown' };
+      if (allowed.has(row.equipment))
+        return { name, status: 'keep', exercise: row };
+
+      const ranked = candidates
+        .filter(
+          (c) => c.primaryMuscle === row.primaryMuscle && c.slug !== row.slug,
+        )
+        .map((c) => ({
+          c,
+          score:
+            (c.isCompound === row.isCompound ? 10 : 0) +
+            equipmentAffinity(row.equipment, c.equipment) +
+            (c.secondaryMuscles ?? []).filter((m) =>
+              (row.secondaryMuscles ?? []).includes(m),
+            ).length +
+            (used.has(c.slug) ? -100 : 0),
+        }))
+        .sort(
+          (a, b) =>
+            b.score - a.score ||
+            Number(b.c.isCompound) - Number(a.c.isCompound) ||
+            a.c.nameEn.localeCompare(b.c.nameEn),
+        );
+
+      const pick = ranked[0]?.c;
+      if (!pick) return { name, status: 'none', exercise: row };
+      used.add(pick.slug);
+      return { name, status: 'swap', exercise: row, replacement: pick };
+    });
   }
 
   /**
