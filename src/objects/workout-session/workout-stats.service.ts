@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, isValidObjectId } from 'mongoose';
 import { setTotalReps, setVolume, topReps, topWeight } from './set-math';
+import { readinessScore } from './workout-session.schema';
+import type { Readiness } from './workout-session.schema';
 
 /**
  * Derived training statistics: personal bests, streaks and adherence.
@@ -62,6 +64,7 @@ export interface FatigueSignal {
     | 'effort_climbing'
     | 'frequency_dropping'
     | 'load_stalled'
+    | 'readiness_dropping'
   )[];
   /** Percent change in weekly volume, recent window vs the baseline before it. */
   volumeChangePercent: number | null;
@@ -126,6 +129,7 @@ export interface SummarisableSession {
 
 interface SessionRow {
   performedAt: Date;
+  readiness?: Readiness;
   exercises?: {
     name: string;
     sets?: {
@@ -215,7 +219,7 @@ export class WorkoutStatsService {
         performedAt: { $gte: since },
       })
       .sort({ performedAt: 1 })
-      .select('performedAt exercises')
+      .select('performedAt exercises readiness')
       .lean<SessionRow[]>()
       .exec();
 
@@ -284,6 +288,19 @@ export class WorkoutStatsService {
       reasons.push('load_stalled');
     }
 
+    // How the user says they feel, against how they said they felt before.
+    // A whole point on a five-point scale, and two check-ins on each side at
+    // least: one bad night is not a trend.
+    const recentReadiness = this.meanReadiness(recent);
+    const baselineReadiness = this.meanReadiness(baseline);
+    if (
+      recentReadiness !== null &&
+      baselineReadiness !== null &&
+      baselineReadiness - recentReadiness >= 1
+    ) {
+      reasons.push('readiness_dropping');
+    }
+
     const level: FatigueLevel =
       reasons.length >= 2 ? 'deload' : reasons.length === 1 ? 'watch' : 'ok';
 
@@ -310,6 +327,18 @@ export class WorkoutStatsService {
       }
     }
     return total;
+  }
+
+  /**
+   * Mean check-in score, or `null` below two check-ins. Skipped check-ins are
+   * absent, not low — the same rule as RPE.
+   */
+  private meanReadiness(sessions: SessionRow[]): number | null {
+    const scores = sessions
+      .filter((session) => session.readiness)
+      .map((session) => readinessScore(session.readiness as Readiness));
+    if (scores.length < 2) return null;
+    return scores.reduce((sum, score) => sum + score, 0) / scores.length;
   }
 
   /** `null` rather than 0 when nobody reported RPE — absent is not "easy". */
