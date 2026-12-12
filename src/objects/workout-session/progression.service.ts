@@ -526,7 +526,7 @@ function round(value: number): number {
  * is not a number a barbell makes. Rounding down keeps it a deload — rounding
  * to nearest could hand back load the week was meant to remove.
  */
-function roundToIncrement(value: number): number {
+export function roundToIncrement(value: number): number {
   if (value <= 0) return 0;
   return Math.max(2.5, Math.floor(value / 2.5) * 2.5);
 }

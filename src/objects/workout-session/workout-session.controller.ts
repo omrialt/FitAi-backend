@@ -16,6 +16,7 @@ import { WorkoutSessionService } from './workout-session.service';
 import { WorkoutStatsService } from './workout-stats.service';
 import { ProgressionService } from './progression.service';
 import { WorkoutInsightsService } from './workout-insights.service';
+import { TrainingBalanceService } from './training-balance.service';
 // Value imports on purpose: `import type` erases the class, the emitted
 // parameter metadata becomes `Function`, and the global ValidationPipe then
 // passes `undefined` to the handler instead of the body.
@@ -24,6 +25,7 @@ import {
   ExerciseComparisonQueryDto,
   ExerciseHistoryQueryDto,
   ListWorkoutSessionsDto,
+  MuscleVolumeQueryDto,
   OverloadQueryDto,
   WorkoutStatsQueryDto,
 } from '../../interfaces/workout-session.interfaces';
@@ -41,6 +43,7 @@ export class WorkoutSessionController {
     private readonly workoutStatsService: WorkoutStatsService,
     private readonly progressionService: ProgressionService,
     private readonly workoutInsightsService: WorkoutInsightsService,
+    private readonly trainingBalanceService: TrainingBalanceService,
   ) {}
 
   /**
@@ -188,6 +191,31 @@ export class WorkoutSessionController {
   async summary(@Param('id') id: string, @Request() req: AuthRequest) {
     const session = await this.workoutSessionService.findById(id, req.user);
     return this.workoutStatsService.summarize(session);
+  }
+
+  /**
+   * Working sets per muscle per week, against a recommended range. Same
+   * `@OwnsUserParam` as the other user-scoped reads.
+   */
+  @Get('user/:userId/muscle-volume')
+  @Roles('user', 'trainer', 'admin')
+  @OwnsUserParam()
+  getMuscleVolume(
+    @Param('userId') userId: string,
+    @Query() query: MuscleVolumeQueryDto,
+  ) {
+    return this.trainingBalanceService.getMuscleVolume(userId, query.days);
+  }
+
+  /**
+   * Lifts that have stopped moving, each with three ways out. Always 200: no
+   * plateau is the usual answer, an empty list rather than a missing resource.
+   */
+  @Get('user/:userId/plateaus')
+  @Roles('user', 'trainer', 'admin')
+  @OwnsUserParam()
+  getPlateaus(@Param('userId') userId: string) {
+    return this.trainingBalanceService.getPlateaus(userId);
   }
 
   @Get(':id')

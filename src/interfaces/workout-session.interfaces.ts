@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsDateString,
+  IsIn,
   IsInt,
   IsMongoId,
   IsNumber,
@@ -306,4 +307,12 @@ export class OverloadQueryDto {
   @Min(1)
   @Max(30)
   limit?: number;
+}
+
+export class MuscleVolumeQueryDto {
+  /** A week, or the last four averaged to one. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([7, 28])
+  days?: number;
 }

@@ -5,6 +5,7 @@ import { WorkoutSessionService } from './workout-session.service';
 import { WorkoutStatsService } from './workout-stats.service';
 import { ProgressionService } from './progression.service';
 import { WorkoutInsightsService } from './workout-insights.service';
+import { TrainingBalanceService } from './training-balance.service';
 import { WorkoutSessionController } from './workout-session.controller';
 import { TrainingPlanSchema } from '../training-plan/training-plan.schema';
 import { ExerciseModule } from '../exercise/exercise.module';
@@ -28,6 +29,7 @@ import { ExerciseModule } from '../exercise/exercise.module';
     WorkoutStatsService,
     ProgressionService,
     WorkoutInsightsService,
+    TrainingBalanceService,
   ],
   exports: [
     WorkoutSessionService,
