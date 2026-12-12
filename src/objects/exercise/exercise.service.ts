@@ -46,7 +46,7 @@ const LOADED: Equipment[] = [
   'machine',
   'cable',
 ];
-function equipmentAffinity(from: Equipment, to: Equipment): number {
+export function equipmentAffinity(from: Equipment, to: Equipment): number {
   if (from === to) return 4;
   if (from === 'barbell' && to === 'dumbbell') return 4;
   if (from === 'dumbbell' && (to === 'barbell' || to === 'kettlebell'))

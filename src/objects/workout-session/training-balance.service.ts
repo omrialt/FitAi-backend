@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, isValidObjectId } from 'mongoose';
 
-import { ExerciseService } from '../exercise/exercise.service';
+import {
+  ExerciseService,
+  equipmentAffinity,
+} from '../exercise/exercise.service';
 import { MUSCLE_GROUPS } from '../exercise/exercise.schema';
 import type { Exercise, MuscleGroup } from '../exercise/exercise.schema';
 import { WorkoutInsightsService } from './workout-insights.service';
@@ -312,15 +315,17 @@ export class TrainingBalanceService {
   ): Promise<Plateau['options']['variations']> {
     const { matched, alternatives } = await this.exercises.alternativesForName(
       name,
-      { limit: 8 },
+      { limit: 20 },
     );
     if (!matched) return [];
 
+    // Closest equipment first: a barbell bench's variation is a dumbbell
+    // bench before it is a dip, the same ranking the gym profiles use.
     return [...alternatives]
       .sort(
         (a, b) =>
-          Number(b.equipment === matched.equipment) -
-          Number(a.equipment === matched.equipment),
+          equipmentAffinity(matched.equipment, b.equipment) -
+          equipmentAffinity(matched.equipment, a.equipment),
       )
       .slice(0, 2)
       .map(({ slug, nameEn, nameHe, equipment }) => ({
