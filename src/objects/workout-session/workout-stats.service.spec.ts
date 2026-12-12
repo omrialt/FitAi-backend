@@ -631,10 +631,9 @@ describe('WorkoutStatsService', () => {
     });
 
     describe('readiness check-ins', () => {
-      const withReadiness = (
-        rows: ReturnType<typeof block>,
-        readiness: { sleep: number; soreness: number; energy: number },
-      ) => rows.map((row) => ({ ...row, readiness }));
+      type Readiness = { sleep: number; soreness: number; energy: number };
+      const withReadiness = (rows: unknown[], readiness: Readiness) =>
+        rows.map((row) => ({ ...(row as object), readiness }));
 
       it('flags feeling clearly worse than before', async () => {
         withData([
@@ -677,8 +676,11 @@ describe('WorkoutStatsService', () => {
 
       // A single bad check-in is a bad night, not a trend.
       it('needs two check-ins on each side', async () => {
-        const recent = block(13, 0, 3, { reps: 5, weight: 100 });
-        recent[0] = { ...recent[0], readiness: { sleep: 1, soreness: 5, energy: 1 } } as (typeof recent)[number];
+        const recent: unknown[] = block(13, 0, 3, { reps: 5, weight: 100 });
+        recent[0] = {
+          ...(recent[0] as object),
+          readiness: { sleep: 1, soreness: 5, energy: 1 },
+        };
         withData([
           ...withReadiness(block(40, 14, 3, { reps: 5, weight: 100 }), {
             sleep: 5,

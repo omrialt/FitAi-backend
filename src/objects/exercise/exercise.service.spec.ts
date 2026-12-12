@@ -272,9 +272,13 @@ describe('ExerciseService', () => {
       aliases: [],
     });
 
-    const bench = row('barbell-bench-press', 'barbell', 'chest', true, ['triceps']);
+    const bench = row('barbell-bench-press', 'barbell', 'chest', true, [
+      'triceps',
+    ]);
     const pushUp = row('push-up', 'bodyweight', 'chest', true, ['triceps']);
-    const dbPress = row('dumbbell-bench-press', 'dumbbell', 'chest', true, ['triceps']);
+    const dbPress = row('dumbbell-bench-press', 'dumbbell', 'chest', true, [
+      'triceps',
+    ]);
     const fly = row('cable-fly', 'cable', 'chest', false);
     const bandFly = row('band-fly', 'band', 'chest', false);
 
@@ -288,7 +292,10 @@ describe('ExerciseService', () => {
         ['dumbbell', 'bodyweight'],
       );
 
-      expect(out[0]).toMatchObject({ status: 'swap', replacement: { slug: 'push-up' } });
+      expect(out[0]).toMatchObject({
+        status: 'swap',
+        replacement: { slug: 'push-up' },
+      });
       expect(out[1]).toMatchObject({ status: 'keep' });
     });
 
@@ -297,13 +304,22 @@ describe('ExerciseService', () => {
         .mockReturnValueOnce(chain([fly]))
         .mockReturnValueOnce(chain([pushUp, bandFly]));
 
-      const [out] = await service.adaptToEquipment(['cable-fly'], ['bodyweight', 'band']);
+      const [out] = await service.adaptToEquipment(
+        ['cable-fly'],
+        ['bodyweight', 'band'],
+      );
 
       expect(out.replacement?.slug).toBe('band-fly');
     });
 
     it('does not hand one substitute to two exercises while another exists', async () => {
-      const incline = row('incline-barbell-bench-press', 'barbell', 'chest', true, ['triceps']);
+      const incline = row(
+        'incline-barbell-bench-press',
+        'barbell',
+        'chest',
+        true,
+        ['triceps'],
+      );
       model.find
         .mockReturnValueOnce(chain([bench, incline]))
         .mockReturnValueOnce(chain([pushUp, dbPress]));
@@ -318,7 +334,9 @@ describe('ExerciseService', () => {
     });
 
     it('says none when nothing for that muscle fits, unknown when the name is not in the catalogue', async () => {
-      model.find.mockReturnValueOnce(chain([bench])).mockReturnValueOnce(chain([]));
+      model.find
+        .mockReturnValueOnce(chain([bench]))
+        .mockReturnValueOnce(chain([]));
 
       const out = await service.adaptToEquipment(
         ['barbell-bench-press', 'My Secret Lift'],

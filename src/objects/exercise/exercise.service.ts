@@ -240,10 +240,13 @@ export class ExerciseService {
     return names.map((name): AdaptedExercise => {
       const row = resolved[name];
       if (!row) return { name, status: 'unknown' };
-      if (allowed.has(row.equipment)) return { name, status: 'keep', exercise: row };
+      if (allowed.has(row.equipment))
+        return { name, status: 'keep', exercise: row };
 
       const ranked = candidates
-        .filter((c) => c.primaryMuscle === row.primaryMuscle && c.slug !== row.slug)
+        .filter(
+          (c) => c.primaryMuscle === row.primaryMuscle && c.slug !== row.slug,
+        )
         .map((c) => ({
           c,
           score:
