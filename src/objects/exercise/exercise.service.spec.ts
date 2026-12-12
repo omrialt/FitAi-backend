@@ -299,6 +299,23 @@ describe('ExerciseService', () => {
       expect(out[1]).toMatchObject({ status: 'keep' });
     });
 
+    it('prefers the closest equipment over a bodyweight version', async () => {
+      const dip = row('chest-dip', 'bodyweight', 'chest', true, [
+        'triceps',
+        'shoulders',
+      ]);
+      model.find
+        .mockReturnValueOnce(chain([bench]))
+        .mockReturnValueOnce(chain([dip, dbPress, pushUp]));
+
+      const [out] = await service.adaptToEquipment(
+        ['barbell-bench-press'],
+        ['dumbbell', 'bodyweight'],
+      );
+
+      expect(out.replacement?.slug).toBe('dumbbell-bench-press');
+    });
+
     it('prefers the same kind of lift', async () => {
       model.find
         .mockReturnValueOnce(chain([fly]))

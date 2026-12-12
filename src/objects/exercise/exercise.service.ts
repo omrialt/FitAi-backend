@@ -33,6 +33,34 @@ export interface AdaptedExercise {
   replacement?: Exercise;
 }
 
+/**
+ * How close a substitute's equipment is to the original's, 0–4. A barbell
+ * bench becomes a dumbbell bench before it becomes a dip: the load, the
+ * movement and the numbers in the log stay comparable. Weighted above shared
+ * secondary muscles (at most a handful) and below the kind of lift (10).
+ */
+const LOADED: Equipment[] = [
+  'barbell',
+  'dumbbell',
+  'kettlebell',
+  'machine',
+  'cable',
+];
+function equipmentAffinity(from: Equipment, to: Equipment): number {
+  if (from === to) return 4;
+  if (from === 'barbell' && to === 'dumbbell') return 4;
+  if (from === 'dumbbell' && (to === 'barbell' || to === 'kettlebell'))
+    return 4;
+  if (
+    (from === 'machine' || from === 'cable') &&
+    (to === 'machine' || to === 'cable')
+  )
+    return 4;
+  if (LOADED.includes(from) && LOADED.includes(to)) return 3;
+  if (from === 'cable' && to === 'band') return 3;
+  return 0;
+}
+
 /** Enough to fill an autocomplete twice over; nobody scrolls past it. */
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
@@ -251,6 +279,7 @@ export class ExerciseService {
           c,
           score:
             (c.isCompound === row.isCompound ? 10 : 0) +
+            equipmentAffinity(row.equipment, c.equipment) +
             (c.secondaryMuscles ?? []).filter((m) =>
               (row.secondaryMuscles ?? []).includes(m),
             ).length +
