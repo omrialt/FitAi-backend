@@ -111,6 +111,10 @@ const MUSCLE_ALIASES: Record<string, MuscleGroup> = {
   רגליים: 'quads',
   'ארבע ראשי': 'quads',
   'ירך אחורית': 'hamstrings',
+  // The app's own Hebrew label, which the session swap writes as muscleGroup.
+  'מיתר הברך': 'hamstrings',
+  'גוף מלא': 'full_body',
+  אירובי: 'cardio',
   ישבן: 'glutes',
   תאומים: 'calves',
   בטן: 'core',
